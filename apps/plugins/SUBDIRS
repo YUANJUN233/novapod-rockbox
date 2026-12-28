@@ -92,3 +92,5 @@ picross
 #if (LCD_DEPTH > 1)
 xrick
 #endif
+
+novapod
