@@ -3,24 +3,17 @@
 //
 #include "plugin.h"
 
-#define COLOR_BG         LCD_RGBPACK(255, 255, 255)
-#define COLOR_TEXT       LCD_RGBPACK(28, 28, 30)
-#define COLOR_SUBTEXT    LCD_RGBPACK(142, 142, 147)
-#define COLOR_DIVIDER    LCD_RGBPACK(229, 229, 234)
-#define COLOR_ACCENT     LCD_RGBPACK(0, 122, 255)
-#define COLOR_WHITE      LCD_RGBPACK(255, 255, 255)
+#define COLOR_BG LCD_RGBPACK(255, 255, 255)
+#define COLOR_TEXT LCD_RGBPACK(28, 28, 30)
+#define COLOR_SUBTEXT LCD_RGBPACK(142, 142, 147)
+#define COLOR_DIVIDER LCD_RGBPACK(229, 229, 234)
+#define COLOR_ACCENT LCD_RGBPACK(0, 122, 255)
+#define COLOR_WHITE LCD_RGBPACK(255, 255, 255)
 
 #define MENU_COUNT 5
-static const char *menu_items[MENU_COUNT] = {
-    "Library",
-    "Playlists",
-    "Albums",
-    "Search",
-    "Shuffle"
-};
+static const char* menu_items[MENU_COUNT] = {"Library", "Playlists", "Albums", "Search", "Shuffle"};
 
-static void draw_main_menu(int selected)
-{
+static void draw_main_menu(int selected) {
     int i;
     int row_height = 30;
     int start_y = 38;
@@ -73,8 +66,7 @@ static void draw_main_menu(int selected)
     rb->lcd_update();
 }
 
-enum plugin_status plugin_start(const void *parameter)
-{
+enum plugin_status plugin_start(const void* parameter) {
     int selected = 0;
     bool running = true;
     int action;
@@ -110,6 +102,4 @@ enum plugin_status plugin_start(const void *parameter)
     /* 退出前恢复 Rockbox 状态栏 */
     rb->viewportmanager_theme_undo(SCREEN_MAIN, false);
     return PLUGIN_OK;
-
-
 }
