@@ -3,6 +3,7 @@
 //
 
 #include "nova_link.h"
+
 #include <stddef.h>
 
 #ifdef SIMULATOR
@@ -10,6 +11,8 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#else
+#include "plugin.h"
 #endif
 
 static int g_fd = -1;
@@ -27,10 +30,11 @@ static bool raw_send_all(const uint8_t* data, int len) {
     }
     return true;
 #else
-    /* 真机 在这里替换uart */
-    (void)data;
-    (void)len;
-    return false;
+    if (rb->nova_uart_write(data, len) == len) {
+        return true;
+    } else {
+        return false;
+    }
 #endif
 }
 
@@ -46,9 +50,15 @@ static bool raw_recv_exact(uint8_t* buf, int len) {
     }
     return true;
 #else
-    (void)buf;
-    (void)len;
-    return false;
+    int got = 0;
+    while (got < len) {
+        int n = rb->nova_uart_read(buf + got, len - got, 2000);
+        if (n <= 0) {
+            return false;
+        }
+        got = got + n;
+    }
+    return true;
 #endif
 }
 
@@ -86,7 +96,9 @@ bool nova_link_connect(const char* host, int port) {
 #else
     (void) host;
     (void) port;
-    return false;
+    rb->nova_uart_enable(true);
+    g_fd = 1;
+    return true;
 #endif
 }
 
@@ -94,6 +106,11 @@ void nova_link_close(void) {
 #ifdef SIMULATOR
     if (g_fd >= 0) {
         close(g_fd);
+        g_fd = -1;
+    }
+#else
+    if (g_fd >= 0) {
+        rb->nova_uart_enable(false);
         g_fd = -1;
     }
 #endif

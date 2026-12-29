@@ -181,7 +181,7 @@ int plugin_open(const char *plugin, const char *parameter);
  * when this happens please take the opportunity to sort in
  * any new functions "waiting" at the end of the list.
  */
-#define PLUGIN_API_VERSION 287
+#define PLUGIN_API_VERSION 288
 
 /* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
 
@@ -1069,6 +1069,12 @@ struct plugin_api {
 #endif
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
     bool (*lcd_active)(void);
+#endif
+
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+    void (*nova_uart_enable)(bool on);
+    int (*nova_uart_write)(const unsigned char* buf, int len);
+    int (*nova_uart_read)(unsigned char* buf, int max_len, int timeout_ms);
 #endif
 };
 

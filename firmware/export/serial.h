@@ -29,4 +29,11 @@ extern void serial_tx_raw(const unsigned char *buf, int len);
 extern void tx_writec(unsigned char c);
 extern int tx_rdy(void);
 
+#if defined(IPOD_6G) && !defined(SIMULATOR) && !defined(BOOTLOADER)
+#include <stdbool.h>
+extern void nova_uart_enable(bool on);
+extern int nova_uart_write(const unsigned char* buf, int len);
+extern int nova_uart_read(unsigned char* buf, int max_len, int timeout_ms);
+#endif
+
 #endif

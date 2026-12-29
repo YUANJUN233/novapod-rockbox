@@ -31,7 +31,7 @@
 /* Define LOGF_ENABLE to enable logf output in this file */
 #define LOGF_ENABLE
 #include "logf.h"
-
+#include "tick.h"
 
 /* shall include serial HW configuracion for specific target */
 #define IPOD6G_UART_CLK_HZ      12000000  /* external OSC0 ??? */
@@ -146,8 +146,97 @@ static void serial_videoout_publish(enum videoout_accessory accessory)
  * bounce while adding only a bounded delay to a real unplug. */
 #define ACCESSORY_REMOVE_DEBOUNCE_TICKS MAX(1, (HZ + 3) / 4)
 
+#ifndef BOOTLOADER
+#define NOVA_RX_BUF_SIZE 4096
+#define NOVA_RX_BUF_MASK (NOVA_RX_BUF_SIZE - 1)
+
+static volatile bool novapod_uart_active = false;
+static uint8_t nova_rx_buf[NOVA_RX_BUF_SIZE];
+static volatile unsigned int nova_rx_head = 0;
+static volatile unsigned int nova_rx_tail = 0;
+
+static void novapod_rx_push(const char* data, int len) {
+    for (int i = 0; i < len; i++) {
+        unsigned int next = (nova_rx_head + 1) & NOVA_RX_BUF_MASK;
+        if (next != nova_rx_tail) {
+            nova_rx_buf[nova_rx_head] = (uint8_t)data[i];
+            nova_rx_head = next;
+        }
+    }
+}
+
+void nova_uart_enable(bool on) {
+    if (on) {
+        novapod_uart_active = true;
+        nova_rx_head = 0;
+        nova_rx_tail = 0;
+
+        uartc_open(ser_port.uartc);
+        uartc_port_open(&ser_port);
+        uartc_port_abr_stop(&ser_port);
+        uartc_port_config(&ser_port, ULCON_DATA_BITS_8, ULCON_PARITY_NONE, ULCON_STOP_BITS_1);
+        uartc_port_set_bitrate_raw(&ser_port, BRDATA_115200);
+        uartc_port_set_tx_mode(&ser_port, UCON_MODE_INTREQ);
+        uartc_port_set_rx_mode(&ser_port, UCON_MODE_INTREQ);
+    } else {
+        novapod_uart_active = false;
+        if (!acc_plugged) {
+            uartc_port_close(&ser_port);
+            uartc_close(ser_port.uartc);
+        }
+    }
+}
+
+int nova_uart_write(const unsigned char* buf, int len) {
+    if (!novapod_uart_active || buf == NULL || len <= 0) {
+        return -1;
+    }
+    for (int i = 0; i < len; i++) {
+        while (!tx_rdy()) {
+        }
+        tx_writec(buf[i]);
+    }
+    return len;
+}
+
+int nova_uart_read(unsigned char* buf, int max_len, int timeout_ms) {
+    int got = 0;
+    long ticks = (timeout_ms * HZ) / 1000;
+    long deadline;
+
+    if (!novapod_uart_active || buf == NULL || max_len <= 0) {
+        return -1;
+    }
+    if (timeout_ms > 0 && ticks == 0) {
+        ticks = 1;
+    }
+    deadline = current_tick + ticks;
+
+    while (got < max_len) {
+        if (nova_rx_tail != nova_rx_head) {
+            buf[got] = nova_rx_buf[nova_rx_tail];
+            nova_rx_tail = (nova_rx_tail + 1) & NOVA_RX_BUF_MASK;
+            got = got + 1;
+        } else {
+            if (!TIME_BEFORE(current_tick, deadline)) {
+                break;
+            }
+            sleep(1);
+        }
+    }
+    return got;
+}
+#endif /* !BOOTLOADER*/
+
 static void serial_acc_tick(void)
 {
+
+#ifndef BOOTLOADER
+    if (novapod_uart_active) {
+        return;
+    }
+#endif
+
     bool plugged = pmu_accessory_present();
 
     if (acc_plugged && !plugged)
@@ -258,6 +347,13 @@ static void iap_rx_isr(int len, char *data, char *err, uint32_t abr_cnt)
 {
     /* ignore Rx errors, upper layer will discard bad packets */
     (void) err;
+
+#ifndef BOOTLOADER
+    if (novapod_uart_active) {
+        novapod_rx_push(data, len);
+        return;
+    }
+#endif
 
     static int sync_retry;
 

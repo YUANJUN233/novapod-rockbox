@@ -20,6 +20,11 @@
 #define DIRFUNCTIONS_DEFINED
 #define FILEFUNCTIONS_DEFINED
 #include "plugin.h"
+
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+#include "serial.h"
+#endif
+
 #include "open_plugin.h"
 #include <ctype.h>
 #include <string.h>
@@ -904,6 +909,12 @@ static const struct plugin_api rockbox_api = {
 #endif
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
     lcd_active,
+#endif
+
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+    nova_uart_enable,
+    nova_uart_write,
+    nova_uart_read,
 #endif
 };
 
